@@ -4,7 +4,8 @@ Status: stable since 2026-11-23 (tenstag-rust 0.7.0). A change that changes beha
 change (README.md, Status).
 
 What models each location holds, and the *entry* each becomes: its id, the path a reader opens, its format, and the
-files that make it up. Where a store's layout is written down in [stores/](stores/README.md), this document says
+files that make it up; what the store's own records say a file is for, and which entries it keeps together (LST-024
+to LST-026, 2026-11-26). Where a store's layout is written down in [stores/](stores/README.md), this document says
 which of its rules are followed and decides the names; the store document decides the layout.
 
 An implementation never opens a model to list it. It reads names, sizes, links, and the stores' own bookkeeping
@@ -28,6 +29,8 @@ Test vectors: [`test-vectors/listing.json`](test-vectors/listing.json), which al
 | hub | for the Hugging Face cache layout: repository, commit, the refs pointing at the commit (`main` first, then by name), and the file in the repository (empty for a folder) |
 | parts | the parts in order of a split GGUF model whose files carry no part names (Ollama's, Docker's and RamaLama's blobs); empty otherwise |
 | note | what an `other` entry is |
+| role | what the store's own records say the file is for: `projector`, `draft`, or empty (LST-025) |
+| stored with | the ids of the other entries its store keeps together with it (LST-026) |
 
 Names are compared and sorted by their bytes (UTF-8), and every folder is read in that order, so every
 implementation lists the same entries in the same order.
@@ -88,7 +91,8 @@ A snapshot is reached as `at`: empty when `main` points at it, `@<ref>` for the 
 `@<commit>`. Its files are every file below it, links followed, sorted, without names ending in `.incomplete`,
 `.downloadInProgress`, `.etag` or `.lock` (HFC-006). Its entries:
 - when the snapshot is a model folder (LST-003): the folder, id `<org>/<name><at>`;
-- unless it is a pipeline, each GGUF model file in it (LST-006), id `<org>/<name>:<QUANT><at>`; with no quant tag, or
+- unless it is a pipeline, each GGUF file in it that is an entry by LST-006: id `<org>/<name>:<QUANT><at>` when it is
+  a model file by HFC-010 (the file llama.cpp would choose by that quant, LST-024); otherwise, with no quant tag, or
   when an earlier entry of the repository has that id already, `<org>/<name>/<file><at>` (`<file>` its path in the
   snapshot);
 - when it is no model folder, each single file (LST-004 endings, any size: it was fetched by name, HFC-019), id
@@ -105,24 +109,25 @@ From a GGUF file's name (stores/hf-hub-cache.md HFC-010):
 - the *quant tag* is the last run of letters, digits and `_` after a `-` or `.` at the end of the prefix (without
   `.gguf`), in upper case; none when there is no such run.
 
-A GGUF file is an entry when it is a model (its name holds neither `imatrix` nor `mmproj`, `mtp-`, `dflash-`,
-`eagle3-`, `dspark-`, the side files of HFC-010), it is its model's first part, and every part is present with more
-than 0 bytes in all; its bytes are its parts'.
+A GGUF file is an entry when it is its model's first part and every part is present with more than 0 bytes in all;
+its bytes are its parts'. Its name does not decide whether it is a model (LST-024).
 
 ### LST-014 (MUST): llama.cpp's old flat files
 
 In a walked `directory` folder, a file `manifest=<owner>=<repo>=<tag>.json` whose JSON `ggufFile.rfilename` is `<p>`
 names the file `<owner>_<repo>_<p with every / and \ made _>` in the same folder, when it exists: that GGUF file's id
-is `<owner>/<repo>:<tag>` (stores/llama-cpp-cache.md LCC-003 to LCC-005, SUG-040). A flat file no manifest
-names keeps its own name as its id.
+is `<owner>/<repo>:<tag>` (stores/llama-cpp-cache.md LCC-003 to LCC-005, SUG-040). The file its `mmprojFile.rfilename`
+names the same way is that model's projector (LST-025). A flat file no manifest names keeps its own name as its
+id.
 
 ## Other programs' stores
 
 ### LST-007 (MUST): LM Studio (`lmstudio`)
 
-GGUF files exactly three levels below the folder, `<publisher>/<model>/<file>.gguf`, that are entries by LST-006 and
-whose name does not start with `mmproj` (any case), id `<publisher>/<model>/<file>` without `.gguf`
-(stores/lm-studio.md LMS-003, LMS-004, SUG-042). Nothing else.
+GGUF files exactly three levels below the folder, `<publisher>/<model>/<file>.gguf`, that are entries by LST-006, id
+`<publisher>/<model>/<file>` without `.gguf` (stores/lm-studio.md LMS-003, LMS-004, SUG-042). Nothing else. A
+projector there is an entry too: LM Studio tells it apart by reading the file (LMS-004), which tenstag does not do
+(LST-024).
 
 ### LST-008 (MUST): Ollama (`ollama`)
 
@@ -186,7 +191,8 @@ Under `store/<transport>/`, a model folder is one holding `refs`, `blobs` and `s
 `<organisation>/<name>` (folders starting with `.` skipped). Each file in `refs/` is a tag, its name without
 `.json`; when a tag has both a `.json` file and a text file, the `.json` file is read. A JSON ref gives the snapshot
 (`hash`) and its files (`files`: `name`, and `type` `gguf` for the model's); a text ref gives the snapshot on its
-first line and a file per line after, the model's being those ending `.gguf` not starting `mmproj`. A file missing
+first line and a file per line after, the model's being those ending `.gguf` not starting `mmproj` (those that do
+are its projectors, as RamaLama reads its own text refs: LST-025). A file missing
 from `snapshots/<snapshot>/` means no entry. Id `<transport>://<name or organisation/name>:<tag>`; path the first
 model file, parts all when more than one, quant from its name; with no model file, an `other` entry with path the
 snapshot folder (stores/ramalama.md RML-002 to RML-005, SUG-048).
@@ -244,3 +250,62 @@ Jan writes `model.yml` as a flat mapping of scalars. A key is read from a line t
 start of the line). Its value, trimmed: in `'…'`, the text inside with `''` read as `'`; in `"…"`, the text inside
 with `\\` and `\"` read as `\` and `"` (any other escape: no value); otherwise the text up to ` #`, trimmed, when it is
 not empty and does not start with `|`, `>`, `[`, `{`, `&`, `*` or `!` (no value then).
+
+## What a file is for
+
+### LST-020 to LST-023: withdrawn
+
+Side files (2026-11-25, tenstag-rust 0.11.0 and tenstag-python 0.3.0) are withdrawn: they left out of the listing
+files whose names hold a word, which is tenstag deciding what a file is from a naming convention. LST-024 to LST-026
+replace them.
+
+### LST-024 (MUST): a name does not say what a file is
+
+Since 2026-11-26 (tenstag-rust 0.12.0, tenstag-python 0.4.0) no file is left out of the listing for the words in its
+name. A projector (the vision part a model that takes pictures needs), a draft model for speculative decoding and an
+importance matrix are GGUF files like any other, and each is an entry by LST-006. Before then, LST-006 and LST-007
+left out names holding `imatrix`, `mmproj`, `mtp-`, `dflash-`, `eagle3-` or `dspark-` (and in LM Studio, names
+starting `mmproj` in any case).
+
+What a file is, a program works out from the file, and keeps as a tag (tags.md); which files it works with, it says
+with its own rule (names.md NAM-006). This is a hard rule for every document here: an implementation never works out
+what a file is, from its name, its contents or a guess between matches. tenstag gives only what a store's own records say (LST-025) and what is kept
+together (LST-026).
+
+One place follows llama.cpp's naming: the name `<org>/<name>:<quant>` is llama.cpp's, so the file it means, and the
+id `<org>/<name>:<QUANT>` of LST-005, are chosen as llama.cpp chooses (HFC-010, names.md NAM-004).
+
+### LST-025 (MUST): what a store says a file is for (`role`)
+
+An entry's `role` is what its store's own records say the file is for, and is empty when they say nothing. A file's
+name is not a record. Where a store's records name a model's projector or draft model, that file is an entry of its
+own, after the model's, with role `projector` or `draft`, id `<the model's id>/<role>` (`/<role>-2`, `/<role>-3`
+for a second and third of one model), quant from its file name read as a GGUF name (LST-006), bytes its size, no
+parts:
+
+| store | records | role |
+|---|---|---|
+| `directory` (llama.cpp's flat files, LST-014) | a manifest's `mmprojFile`, for the manifest's model; a file two manifests name is one entry, named by the first manifest by file name | `projector` |
+| `ollama` | for a model of format `gguf` or empty, each `application/vnd.ollama.image.projector` layer whose blob is present and starts with `GGUF` (stores/ollama.md OLM-006, OLM-008) | `projector` |
+| `jan` | `model.yml`'s `mmproj_path`, read as `model_path` is (LST-011), when it is a file; `mtp.gguf` directly in the model's folder (stores/jan.md JAN-003, JAN-007) | `projector`; `draft` |
+| `docker` | for a model with GGUF layers, its `application/vnd.docker.ai.mmproj` layer (stores/docker-model-runner.md DMR-004) | `projector` |
+| `ramalama` | for a model with a model file, its ref's files of `type` `mmproj` (JSON), or ending `.gguf` and starting `mmproj` (text) (stores/ramalama.md RML-003, RML-005) | `projector` |
+
+In Ollama, Docker Model Runner and RamaLama, two names of one model each have their projector, as LST-015 keeps
+every name within a location. The Hugging Face and ModelScope caches, LM Studio, GPT4All and folders of your own keep no such records:
+their entries' role is empty.
+
+### LST-026 (MUST): kept together (`stored with`)
+
+Entries a store keeps together are *stored with* each other:
+- in a walked `directory` folder, its GGUF entries; except that the files a llama.cpp manifest names (its model and
+  its projector) are stored with each other only, and the other GGUF entries of the folder with each other;
+- in a Hugging Face cache snapshot or a ModelScope folder, its GGUF entries;
+- in LM Studio, the GGUF entries of one model folder;
+- in Ollama, Jan, Docker Model Runner and RamaLama, a model and the entries LST-025 gives for it.
+
+An entry left out by LST-015 counts as the entry kept for the same file. An entry's `stored with` is the ids of the
+other entries it is stored with, in listing order, each once, never its own; across locations too, so a projector
+two locations reach is stored with the models of both. Stored with is a fact about where files are, not a
+judgement that they fit: in a folder of your own it means only "in the same folder". A program that needs to know
+reads the files.

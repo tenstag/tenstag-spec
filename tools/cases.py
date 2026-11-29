@@ -56,6 +56,7 @@ def walk_case():
         size(f"{m}/big/Big-Q4_K_M-00002-of-00002.gguf", 4),
         size(f"{m}/big/mmproj-Big-F16.gguf", 2),
         size(f"{m}/big/Big-imatrix.gguf", 2),
+        size(f"{m}/drafts/mtp-Qwen3-Q8_0.gguf", 1),
         size(f"{m}/half/H-00001-of-00002.gguf", 1),
         size(f"{m}/empty-Q8_0.gguf", 0),
         size(f"{m}/.hidden/x-Q8_0.gguf", 1),
@@ -86,7 +87,13 @@ def walk_case():
         entry("a/b/c/d/e/ok", "gguf", f"{m}/a/b/c/d/e/ok.gguf", bytes=1),
         entry("big/Big-Q4_K_M-00001-of-00002", "gguf", f"{m}/big/Big-Q4_K_M-00001-of-00002.gguf",
               [f"{m}/big/Big-Q4_K_M-00001-of-00002.gguf", f"{m}/big/Big-Q4_K_M-00002-of-00002.gguf"],
-              quant="Q4_K_M", bytes=7),
+              quant="Q4_K_M", bytes=7, stored_with=["big/Big-imatrix", "big/mmproj-Big-F16"]),
+        # LST-024: an importance matrix and a projector are entries like any GGUF file; LST-026: stored together
+        entry("big/Big-imatrix", "gguf", f"{m}/big/Big-imatrix.gguf", quant="IMATRIX", bytes=2,
+              stored_with=["big/Big-Q4_K_M-00001-of-00002", "big/mmproj-Big-F16"]),
+        entry("big/mmproj-Big-F16", "gguf", f"{m}/big/mmproj-Big-F16.gguf", quant="F16", bytes=2,
+              stored_with=["big/Big-Q4_K_M-00001-of-00002", "big/Big-imatrix"]),
+        entry("drafts/mtp-Qwen3-Q8_0", "gguf", f"{m}/drafts/mtp-Qwen3-Q8_0.gguf", quant="Q8_0", bytes=1),
         entry("lora", "adapter", f"{m}/lora", [f"{m}/lora/adapter_config.json", f"{m}/lora/adapter_model.safetensors"],
               bytes=3),
         entry("pipe", "diffusers", f"{m}/pipe",
@@ -102,7 +109,8 @@ def walk_case():
               bytes=3),
     ]
     resolve = [
-        {"name": "qwen3", "id": "qwen3-0.6b-Q8_0"},
+        {"name": "qwen3 0.6b", "id": "qwen3-0.6b-Q8_0"},
+        {"name": "qwen3", "error": "ambiguous"},  # LST-024: the draft model's name holds it too
         {"name": "q4_k_m", "id": "big/Big-Q4_K_M-00001-of-00002"},
         {"name": "TINY", "id": "tiny"},
         {"name": "sd", "error": "ambiguous"},
@@ -112,7 +120,7 @@ def walk_case():
          "format": "safetensors"},
         {"name": "{root}/models/venv/pyvenv.cfg", "error": "not found"},
     ]
-    return {"why": "LST-002 to LST-004, LST-006, LST-017: the walk of a folder of your own",
+    return {"why": "LST-002 to LST-004, LST-006, LST-017, LST-024, LST-026: the walk of a folder of your own",
             "files": files, "locations": [{"path": m, "kind": "directory"}], "entries": entries, "resolve": resolve}
 
 
@@ -150,15 +158,22 @@ def hub_case():
         text(f"hub/models--Org--Two/refs/main", g),
         size(f"hub/models--Org--Two/snapshots/{g}/a/X-Q8_0.gguf", 1),
         size(f"hub/models--Org--Two/snapshots/{g}/b/Y-Q8_0.gguf", 2),
+        size(f"hub/models--Org--Two/snapshots/{g}/b/mmproj-Y-F16.gguf", 1),
     ]
     s = lambda repo, commit: f"hub/models--{repo}/snapshots/{commit}"
     entries = [
         entry("Org/D", "hf-directory", s("Org--D", d), [f"{s('Org--D', d)}/config.json", f"{s('Org--D', d)}/model.safetensors"],
               bytes=6, hub={"repo": "Org/D", "commit": d, "refs": ["main"], "file": ""}),
         entry("Org/M-GGUF:Q4_K_M", "gguf", f"{s('Org--M-GGUF', a)}/M-Q4_K_M.gguf", quant="Q4_K_M", bytes=2,
-              hub={"repo": "Org/M-GGUF", "commit": a, "refs": ["main"], "file": "M-Q4_K_M.gguf"}),
+              hub={"repo": "Org/M-GGUF", "commit": a, "refs": ["main"], "file": "M-Q4_K_M.gguf"},
+              stored_with=["Org/M-GGUF:Q8_0", "Org/M-GGUF/mmproj-F16.gguf"]),
         entry("Org/M-GGUF:Q8_0", "gguf", f"{s('Org--M-GGUF', a)}/M-Q8_0.gguf", quant="Q8_0", bytes=3,
-              hub={"repo": "Org/M-GGUF", "commit": a, "refs": ["main"], "file": "M-Q8_0.gguf"}),
+              hub={"repo": "Org/M-GGUF", "commit": a, "refs": ["main"], "file": "M-Q8_0.gguf"},
+              stored_with=["Org/M-GGUF:Q4_K_M", "Org/M-GGUF/mmproj-F16.gguf"]),
+        # LST-005, LST-024: not a file llama.cpp would choose by its quant, so named by its file
+        entry("Org/M-GGUF/mmproj-F16.gguf", "gguf", f"{s('Org--M-GGUF', a)}/mmproj-F16.gguf", quant="F16", bytes=1,
+              hub={"repo": "Org/M-GGUF", "commit": a, "refs": ["main"], "file": "mmproj-F16.gguf"},
+              stored_with=["Org/M-GGUF:Q4_K_M", "Org/M-GGUF:Q8_0"]),
         entry("Org/M-GGUF:Q8_0@abc1234", "gguf", f"{s('Org--M-GGUF', b)}/M-Q8_0.gguf", quant="Q8_0", bytes=4,
               hub={"repo": "Org/M-GGUF", "commit": b, "refs": ["abc1234", "v1"], "file": "M-Q8_0.gguf"}),
         entry(f"Org/M-GGUF:Q8_0@{c}", "gguf", f"{s('Org--M-GGUF', c)}/M-Q8_0.gguf", quant="Q8_0", bytes=5,
@@ -169,9 +184,14 @@ def hub_case():
         entry("Org/Single/sd_xl_base.safetensors", "safetensors", f"{s('Org--Single', f)}/sd_xl_base.safetensors", bytes=7,
               hub={"repo": "Org/Single", "commit": f, "refs": ["main"], "file": "sd_xl_base.safetensors"}),
         entry("Org/Two:Q8_0", "gguf", f"{s('Org--Two', g)}/a/X-Q8_0.gguf", quant="Q8_0", bytes=1,
-              hub={"repo": "Org/Two", "commit": g, "refs": ["main"], "file": "a/X-Q8_0.gguf"}),
+              hub={"repo": "Org/Two", "commit": g, "refs": ["main"], "file": "a/X-Q8_0.gguf"},
+              stored_with=["Org/Two/b/Y-Q8_0.gguf", "Org/Two/b/mmproj-Y-F16.gguf"]),
         entry("Org/Two/b/Y-Q8_0.gguf", "gguf", f"{s('Org--Two', g)}/b/Y-Q8_0.gguf", quant="Q8_0", bytes=2,
-              hub={"repo": "Org/Two", "commit": g, "refs": ["main"], "file": "b/Y-Q8_0.gguf"}),
+              hub={"repo": "Org/Two", "commit": g, "refs": ["main"], "file": "b/Y-Q8_0.gguf"},
+              stored_with=["Org/Two:Q8_0", "Org/Two/b/mmproj-Y-F16.gguf"]),
+        entry("Org/Two/b/mmproj-Y-F16.gguf", "gguf", f"{s('Org--Two', g)}/b/mmproj-Y-F16.gguf", quant="F16", bytes=1,
+              hub={"repo": "Org/Two", "commit": g, "refs": ["main"], "file": "b/mmproj-Y-F16.gguf"},
+              stored_with=["Org/Two:Q8_0", "Org/Two/b/Y-Q8_0.gguf"]),
     ]
     resolve = [
         {"name": "Org/M-GGUF", "id": "Org/M-GGUF:Q4_K_M"},
@@ -188,41 +208,60 @@ def hub_case():
         {"name": "Org/Missing", "error": "not found"},
         {"name": "Org/Single/sd_xl_base.safetensors", "id": "Org/Single/sd_xl_base.safetensors"},
     ]
-    return {"why": "LST-005, LST-006, NAM-003, NAM-004: the Hugging Face cache and the cached choice",
+    return {"why": "LST-005, LST-006, LST-024, LST-026, NAM-003, NAM-004: the Hugging Face cache and the cached choice",
             "files": files, "locations": [{"path": "hub", "kind": "directory"}], "entries": entries, "resolve": resolve}
 
 
 def llama_cpp_case():
     return {
-        "why": "LST-014: llama.cpp's old flat files are named through their manifests only",
+        "why": "LST-014, LST-025, LST-026: llama.cpp's old flat files are named through their manifests only",
         "files": [
             size("cache/ggml-org_gemma-3-1b-it-GGUF_gemma-3-1b-it-Q4_K_M.gguf", 3),
             js("cache/manifest=ggml-org=gemma-3-1b-it-GGUF=latest.json",
-               {"ggufFile": {"rfilename": "gemma-3-1b-it-Q4_K_M.gguf"}}),
+               {"ggufFile": {"rfilename": "gemma-3-1b-it-Q4_K_M.gguf"},
+                "mmprojFile": {"rfilename": "mmproj-model-f16.gguf"}}),
+            size("cache/ggml-org_gemma-3-1b-it-GGUF_mmproj-model-f16.gguf", 2),
             size("cache/some_user_repo_x-Q8_0.gguf", 2),
             size("cache/model-from-url.gguf", 1),
+            size("cache/mmproj-loose-F16.gguf", 1),
         ],
         "locations": [{"path": "cache", "kind": "directory"}],
         "entries": [
             entry("ggml-org/gemma-3-1b-it-GGUF:latest", "gguf",
-                  "cache/ggml-org_gemma-3-1b-it-GGUF_gemma-3-1b-it-Q4_K_M.gguf", quant="Q4_K_M", bytes=3),
-            entry("model-from-url", "gguf", "cache/model-from-url.gguf", quant="URL", bytes=1),  # llama.cpp's rule, LST-006
-            entry("some_user_repo_x-Q8_0", "gguf", "cache/some_user_repo_x-Q8_0.gguf", quant="Q8_0", bytes=2),
+                  "cache/ggml-org_gemma-3-1b-it-GGUF_gemma-3-1b-it-Q4_K_M.gguf", quant="Q4_K_M", bytes=3,
+                  stored_with=["ggml-org/gemma-3-1b-it-GGUF:latest/projector"]),
+            # LST-025: the manifest names it as the model's projector
+            entry("ggml-org/gemma-3-1b-it-GGUF:latest/projector", "gguf",
+                  "cache/ggml-org_gemma-3-1b-it-GGUF_mmproj-model-f16.gguf", quant="F16", bytes=2, role="projector",
+                  stored_with=["ggml-org/gemma-3-1b-it-GGUF:latest"]),
+            entry("mmproj-loose-F16", "gguf", "cache/mmproj-loose-F16.gguf", quant="F16", bytes=1,
+                  stored_with=["model-from-url", "some_user_repo_x-Q8_0"]),
+            entry("model-from-url", "gguf", "cache/model-from-url.gguf", quant="URL", bytes=1,  # llama.cpp's rule, LST-006
+                  stored_with=["mmproj-loose-F16", "some_user_repo_x-Q8_0"]),
+            entry("some_user_repo_x-Q8_0", "gguf", "cache/some_user_repo_x-Q8_0.gguf", quant="Q8_0", bytes=2,
+                  stored_with=["mmproj-loose-F16", "model-from-url"]),
         ],
         "resolve": [{"name": "ggml-org/gemma-3-1b-it-GGUF:latest", "id": "ggml-org/gemma-3-1b-it-GGUF:latest"}],
     }
 
 
 def lm_studio_case():
-    p = "lms/lmstudio-community/Qwen3-0.6B-GGUF"
+    q = "lmstudio-community/Qwen3-0.6B-GGUF"
+    p = f"lms/{q}"
     return {
-        "why": "LST-007: LM Studio's models, three levels down, projectors left out",
+        "why": "LST-007, LST-024, LST-026: LM Studio's models, three levels down, projectors among them",
         "files": [size(f"{p}/Qwen3-0.6B-Q8_0.gguf", 2), size(f"{p}/mmproj-Qwen3-0.6B-F16.gguf", 1),
                   size(f"{p}/MMPROJ-Qwen3-Q8_0.gguf", 1), size("lms/loose-Q8_0.gguf", 1),
                   size("lms/a/b/c/deep-Q8_0.gguf", 1)],
         "locations": [{"path": "lms", "kind": "lmstudio"}],
-        "entries": [entry("lmstudio-community/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0", "gguf", f"{p}/Qwen3-0.6B-Q8_0.gguf",
-                          quant="Q8_0", bytes=2)],
+        "entries": [
+            entry(f"{q}/MMPROJ-Qwen3-Q8_0", "gguf", f"{p}/MMPROJ-Qwen3-Q8_0.gguf", quant="Q8_0", bytes=1,
+                  stored_with=[f"{q}/Qwen3-0.6B-Q8_0", f"{q}/mmproj-Qwen3-0.6B-F16"]),
+            entry(f"{q}/Qwen3-0.6B-Q8_0", "gguf", f"{p}/Qwen3-0.6B-Q8_0.gguf", quant="Q8_0", bytes=2,
+                  stored_with=[f"{q}/MMPROJ-Qwen3-Q8_0", f"{q}/mmproj-Qwen3-0.6B-F16"]),
+            entry(f"{q}/mmproj-Qwen3-0.6B-F16", "gguf", f"{p}/mmproj-Qwen3-0.6B-F16.gguf", quant="F16", bytes=1,
+                  stored_with=[f"{q}/MMPROJ-Qwen3-Q8_0", f"{q}/Qwen3-0.6B-Q8_0"]),
+        ],
         "resolve": [],
     }
 
@@ -236,15 +275,16 @@ def ollama_case():
                 "config": {"digest": digest(config)},
                 "layers": [{"mediaType": t, "digest": digest(ch), "size": 1} for t, ch in layers]}
     model, tensor = "application/vnd.ollama.image.model", "application/vnd.ollama.image.tensor"
+    projector = "application/vnd.ollama.image.projector"
     files = [
         text(blob("1"), "GGUF-one"), text(blob("2"), "GGUF-part-1"), text(blob("3"), "GGUF-part-2"),
-        text(blob("4"), "nope"), text(blob("5"), "safetensors-bytes"),
+        text(blob("4"), "nope"), text(blob("5"), "safetensors-bytes"), text(blob("6"), "GGUF-proj"),
         js(blob("a"), {"model_format": "gguf", "file_type": "Q4_K_M"}),
         js(blob("b"), {"file_type": "Q8_0"}),
         js(blob("c"), {"model_format": "safetensors", "file_type": "BF16"}),
         js(blob("d"), manifest("a", [(model, "1")])),
-        js("o/manifests-v2/ollama.com/library/qwen3/0.6b", manifest("a", [(model, "1")])),
-        js("o/manifests-v2/ollama.com/library/big/latest", manifest("a", [(model, "2"), (model, "3")])),
+        js("o/manifests-v2/ollama.com/library/qwen3/0.6b", manifest("a", [(model, "1"), (projector, "6")])),
+        js("o/manifests-v2/ollama.com/library/big/latest", manifest("a", [(model, "2"), (model, "3"), (projector, "7")])),
         js("o/manifests-v2/ollama.com/library/listed/latest",
            {"mediaType": "application/vnd.ollama.manifest.list.v2+json",
             "manifests": [{"format": "safetensors", "digest": digest("e")}, {"format": "gguf", "digest": digest("d")}]}),
@@ -259,7 +299,9 @@ def ollama_case():
         entry("ollama:big:latest", "gguf", blob("2"), [blob("2"), blob("3")], quant="Q4_K_M", bytes=22,
               parts=[blob("2"), blob("3")]),
         entry("ollama:listed:latest", "gguf", blob("1"), quant="Q4_K_M", bytes=8),
-        entry("ollama:qwen3:0.6b", "gguf", blob("1"), quant="Q4_K_M", bytes=8),
+        entry("ollama:qwen3:0.6b", "gguf", blob("1"), quant="Q4_K_M", bytes=8, stored_with=["ollama:qwen3:0.6b/projector"]),
+        entry("ollama:qwen3:0.6b/projector", "gguf", blob("6"), bytes=9, role="projector",
+              stored_with=["ollama:qwen3:0.6b"]),
         entry("ollama:example.com:5000/ns/m:v1", "gguf", blob("1"), quant="Q4_K_M", bytes=8),
         entry("ollama:old:7b", "gguf", blob("1"), quant="Q8_0", bytes=8),
         entry("ollama:user/st:latest", "other", "o/blobs", [], quant="BF16", bytes=17,
@@ -267,9 +309,10 @@ def ollama_case():
         entry("ollama:user/st2:latest", "other", "o/blobs", [], quant="BF16", bytes=17,
               note="an Ollama safetensors model, not a GGUF file"),  # LST-008: the missing tensor counts nothing
     ]
-    return {"why": "LST-008: Ollama's two trees, a manifest list, a split model, a safetensors model, a blob that is "
-                   "not GGUF; one file under several names in one location",
+    return {"why": "LST-008, LST-025: Ollama's two trees, a manifest list, a split model, a safetensors model, a blob that "
+                   "is not GGUF; one file under several names in one location; projectors",
             "files": files, "locations": [{"path": "o", "kind": "ollama"}], "entries": entries,
+            # LST-025: a projector layer whose blob is missing (big's) is no entry, and the model is still listed
             "resolve": [{"name": "ollama:QWEN3:0.6b", "id": "ollama:qwen3:0.6b"}]}
 
 
@@ -289,9 +332,10 @@ def gpt4all_case():
 def modelscope_case():
     q = "ms/models/Qwen--Qwen3-0.6B-GGUF/snapshots"
     return {
-        "why": "LST-010: ModelScope's current and older layouts, a link read once",
+        "why": "LST-010, LST-024, LST-026: ModelScope's current and older layouts, a link read once",
         "files": [
             size(f"{q}/master/Qwen3-0.6B-Q8_0.gguf", 3),
+            size(f"{q}/master/mmproj-F16.gguf", 1),
             size(f"{q}/v1/Qwen3-0.6B-Q8_0.gguf", 4),
             link("ms/models/Qwen/Qwen3-0.6B-GGUF", "../Qwen--Qwen3-0.6B-GGUF/snapshots/master"),
             size("ms/models/Qwen/Qwen3___5-GGUF/x-Q4_0.gguf", 5),
@@ -302,7 +346,9 @@ def modelscope_case():
         "locations": [{"path": "ms", "kind": "modelscope"}],
         "entries": [
             entry("modelscope:Qwen/Qwen3-0.6B-GGUF:Q8_0", "gguf", f"{q}/master/Qwen3-0.6B-Q8_0.gguf", quant="Q8_0",
-                  bytes=3),
+                  bytes=3, stored_with=["modelscope:Qwen/Qwen3-0.6B-GGUF/mmproj-F16.gguf"]),
+            entry("modelscope:Qwen/Qwen3-0.6B-GGUF/mmproj-F16.gguf", "gguf", f"{q}/master/mmproj-F16.gguf",
+                  quant="F16", bytes=1, stored_with=["modelscope:Qwen/Qwen3-0.6B-GGUF:Q8_0"]),
             entry("modelscope:Qwen/Qwen3-0.6B-GGUF:Q8_0@v1", "gguf", f"{q}/v1/Qwen3-0.6B-Q8_0.gguf", quant="Q8_0",
                   bytes=4),
             entry("modelscope:Qwen/Qwen3.5-GGUF:Q4_0", "gguf", "ms/models/Qwen/Qwen3___5-GGUF/x-Q4_0.gguf",
@@ -317,37 +363,47 @@ def modelscope_case():
 def jan_case():
     m = "jan/llamacpp/models"
     return {
-        "why": "LST-011, LST-019: Jan's model.yml files; a download in progress is not a model",
+        "why": "LST-011, LST-019, LST-025: Jan's model.yml files, a projector and a draft model; a download in progress is not a model",
         "files": [
             size(f"{m}/Qwen3-0.6B-Q8_0/model.gguf", 3),
             size(f"{m}/Qwen3-0.6B-Q8_0/mmproj.gguf", 1),
+            size(f"{m}/Qwen3-0.6B-Q8_0/mtp.gguf", 1),
             text(f"{m}/Qwen3-0.6B-Q8_0/model.yml",
-                 "model_path: llamacpp/models/Qwen3-0.6B-Q8_0/model.gguf\nname: 'Qwen3 0.6B'\nsize_bytes: 3\n"),
+                 "model_path: llamacpp/models/Qwen3-0.6B-Q8_0/model.gguf\nname: 'Qwen3 0.6B'\nsize_bytes: 3\n"
+                 "mmproj_path: 'llamacpp/models/Qwen3-0.6B-Q8_0/mmproj.gguf'\n"),
             size(f"{m}/unsloth/gemma-3-1b/model.gguf.tmp", 1),
             size("jan/elsewhere/mine.gguf", 5),
-            text(f"{m}/imported/mine/model.yml", 'model_path: "{root}/jan/elsewhere/mine.gguf"\n'),
+            text(f"{m}/imported/mine/model.yml",
+                 'model_path: "{root}/jan/elsewhere/mine.gguf"\nmmproj_path: elsewhere/missing.gguf\n'),
             text(f"{m}/odd/model.yml", "model_path: [1]\n"),
         ],
         "locations": [{"path": "jan", "kind": "jan"}],
         "entries": [
-            entry("jan:Qwen3-0.6B-Q8_0", "gguf", f"{m}/Qwen3-0.6B-Q8_0/model.gguf", quant="Q8_0", bytes=3),
-            entry("jan:imported/mine", "gguf", "jan/elsewhere/mine.gguf", bytes=5),
+            entry("jan:Qwen3-0.6B-Q8_0", "gguf", f"{m}/Qwen3-0.6B-Q8_0/model.gguf", quant="Q8_0", bytes=3,
+                  stored_with=["jan:Qwen3-0.6B-Q8_0/projector", "jan:Qwen3-0.6B-Q8_0/draft"]),
+            entry("jan:Qwen3-0.6B-Q8_0/projector", "gguf", f"{m}/Qwen3-0.6B-Q8_0/mmproj.gguf", bytes=1, role="projector",
+                  stored_with=["jan:Qwen3-0.6B-Q8_0", "jan:Qwen3-0.6B-Q8_0/draft"]),
+            entry("jan:Qwen3-0.6B-Q8_0/draft", "gguf", f"{m}/Qwen3-0.6B-Q8_0/mtp.gguf", bytes=1, role="draft",
+                  stored_with=["jan:Qwen3-0.6B-Q8_0", "jan:Qwen3-0.6B-Q8_0/projector"]),
+            entry("jan:imported/mine", "gguf", "jan/elsewhere/mine.gguf", bytes=5),  # its mmproj_path is no file
         ],
         "resolve": [],
     }
 
 
 def docker_case():
-    a, b, c, d = "a" * 64, "b" * 64, "c" * 64, "d" * 64
+    a, b, c, d, e = "a" * 64, "b" * 64, "c" * 64, "d" * 64, "e" * 64
     layer = lambda t, h: {"mediaType": t, "digest": f"sha256:{h}"}
     gguf = "application/vnd.docker.ai.gguf.v3"
     return {
-        "why": "LST-012: Docker Model Runner: one entry per tag, not while a layer is downloading",
+        "why": "LST-012, LST-025: Docker Model Runner: one entry per tag, not while a layer is downloading; a projector",
         "files": [
             js("d/layout.json", {"version": "1.0.0"}),
             js("d/models.json", {"models": [{"id": f"sha256:{a}", "tags": ["ai/smollm2:latest", "ai/smollm2:360M-Q4_K_M"]},
                                             {"id": f"sha256:{c}", "tags": ["ai/partial:latest"]}]}),
-            js(f"d/manifests/sha256/{a}", {"layers": [layer(gguf, b), layer("application/vnd.docker.ai.license", d)]}),
+            js(f"d/manifests/sha256/{a}", {"layers": [layer(gguf, b), layer("application/vnd.docker.ai.license", d),
+                                                      layer("application/vnd.docker.ai.mmproj", e)]}),
+            text(f"d/blobs/sha256/{e}", "GG"),
             text(f"d/blobs/sha256/{b}", "1234"),
             text(f"d/blobs/sha256/{d}", "MIT"),
             js(f"d/manifests/sha256/{c}", {"layers": [layer(gguf, c)]}),
@@ -355,8 +411,14 @@ def docker_case():
         ],
         "locations": [{"path": "d", "kind": "docker"}],
         "entries": [
-            entry("docker:ai/smollm2:latest", "gguf", f"d/blobs/sha256/{b}", bytes=4),
-            entry("docker:ai/smollm2:360M-Q4_K_M", "gguf", f"d/blobs/sha256/{b}", bytes=4),
+            entry("docker:ai/smollm2:latest", "gguf", f"d/blobs/sha256/{b}", bytes=4,
+                  stored_with=["docker:ai/smollm2:latest/projector"]),
+            entry("docker:ai/smollm2:latest/projector", "gguf", f"d/blobs/sha256/{e}", bytes=2, role="projector",
+                  stored_with=["docker:ai/smollm2:latest"]),
+            entry("docker:ai/smollm2:360M-Q4_K_M", "gguf", f"d/blobs/sha256/{b}", bytes=4,
+                  stored_with=["docker:ai/smollm2:360M-Q4_K_M/projector"]),
+            entry("docker:ai/smollm2:360M-Q4_K_M/projector", "gguf", f"d/blobs/sha256/{e}", bytes=2, role="projector",
+                  stored_with=["docker:ai/smollm2:360M-Q4_K_M"]),
         ],
         "resolve": [],
     }
@@ -365,7 +427,8 @@ def docker_case():
 def ramalama_case():
     m = "r/store/huggingface/Qwen/Qwen3-0.6B-GGUF"
     return {
-        "why": "LST-013: RamaLama: one entry per tag; a tag's JSON ref before its text ref; a partial model left out",
+        "why": "LST-013, LST-025: RamaLama: one entry per tag; a tag's JSON ref before its text ref; a partial model left "
+                "out; a projector",
         "files": [
             size(f"{m}/blobs/sha256-aa", 3),
             size(f"{m}/snapshots/s1/Qwen3-0.6B-Q8_0.gguf", 3),
@@ -383,7 +446,9 @@ def ramalama_case():
         "locations": [{"path": "r", "kind": "ramalama"}],
         "entries": [
             entry("huggingface://Qwen/Qwen3-0.6B-GGUF:latest", "gguf", f"{m}/snapshots/s1/Qwen3-0.6B-Q8_0.gguf",
-                  quant="Q8_0", bytes=3),
+                  quant="Q8_0", bytes=3, stored_with=["huggingface://Qwen/Qwen3-0.6B-GGUF:latest/projector"]),
+            entry("huggingface://Qwen/Qwen3-0.6B-GGUF:latest/projector", "gguf", f"{m}/snapshots/s1/mmproj-F16.gguf",
+                  quant="F16", bytes=1, role="projector", stored_with=["huggingface://Qwen/Qwen3-0.6B-GGUF:latest"]),
             entry("ollama://smollm:latest", "gguf", "r/store/ollama/smollm/snapshots/s/smollm.gguf", bytes=2),
         ],
         "resolve": [],
@@ -393,12 +458,18 @@ def ramalama_case():
 
 def across_case():
     return {
-        "why": "LST-015: a file reached twice is listed once; an id two locations share is told apart",
-        "files": [size("a/m-Q8_0.gguf", 1), size("b/m-Q8_0.gguf", 2), link("b/same-Q8_0.gguf", "../a/m-Q8_0.gguf")],
+        "why": "LST-015, LST-026: a file reached twice is listed once; an id two locations share is told apart",
+        "files": [size("a/m-Q8_0.gguf", 1), size("b/m-Q8_0.gguf", 2), link("b/same-Q8_0.gguf", "../a/m-Q8_0.gguf"),
+                  size("a/mmproj-F16.gguf", 1), link("b/mmproj-F16.gguf", "../a/mmproj-F16.gguf")],
         "locations": [{"path": "a", "kind": "directory"}, {"path": "b", "kind": "directory"},
                       {"path": "a", "kind": "directory"}],
-        "entries": [entry("m-Q8_0", "gguf", "a/m-Q8_0.gguf", quant="Q8_0", bytes=1),
-                    entry("{root}/b:m-Q8_0", "gguf", "b/m-Q8_0.gguf", quant="Q8_0", bytes=2)],
+        # LST-026: b's links are left out (LST-015) and count as a's entries, so b's model is stored with a's projector
+        "entries": [entry("m-Q8_0", "gguf", "a/m-Q8_0.gguf", quant="Q8_0", bytes=1,
+                          stored_with=["mmproj-F16", "{root}/b:m-Q8_0"]),
+                    entry("mmproj-F16", "gguf", "a/mmproj-F16.gguf", quant="F16", bytes=1,
+                          stored_with=["m-Q8_0", "{root}/b:m-Q8_0"]),
+                    entry("{root}/b:m-Q8_0", "gguf", "b/m-Q8_0.gguf", quant="Q8_0", bytes=2,
+                          stored_with=["m-Q8_0", "mmproj-F16"])],
         "resolve": [{"name": "m-q8_0", "id": "m-Q8_0"}],
     }
 
@@ -420,7 +491,8 @@ def listing():
     return {
         "about": "specs/listing.md and specs/names.md. Each case: build `files` in an empty folder, read `locations` "
                  "(and no others) in order with `names` as the nicknames, and compare the entries in order and each "
-                 "`resolve`. Paths are relative to the case's folder; `files` are an entry's files (LST-017).",
+                 "`resolve`. Paths are relative to the case's folder; `files` are an entry's files (LST-017). An "
+                 "entry's `role` (LST-025) is empty and its `stored_with` (LST-026) has no ids when not given.",
         "cases": [walk_case(), depth_and_size_case(), hub_case(), llama_cpp_case(), lm_studio_case(), ollama_case(),
                   gpt4all_case(), modelscope_case(), jan_case(), docker_case(), ramalama_case(), across_case(),
                   nickname_case()],
