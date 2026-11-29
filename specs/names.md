@@ -52,7 +52,8 @@ Among the entries of the Hugging Face cache layout whose repository equals the n
   revision; with no revision, the commit `main` points at, else the commit of the entry whose first ref is first by
   name;
 - among that commit's entries, the file is chosen from their files, in listing order, as llama.cpp chooses
-  (HFC-010): the first GGUF model file that is its model's first part and carries the quant as a whole token
+  (HFC-010): the first GGUF model file (by HFC-010's names, as llama.cpp chooses: listing.md LST-024) that is its
+  model's first part and carries the quant as a whole token
   (`(^|[-./])<quant>[.-]`, ignoring case); with no quant, `Q4_K_M`, then `Q8_0`, then the first such file;
 - with no quant and no GGUF file, the snapshot's folder entry (a model folder, a pipeline or an adapter).
 

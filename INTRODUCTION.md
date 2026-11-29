@@ -205,8 +205,10 @@ Two habits keep tags useful:
 - **Not a model reader.** It never parses a GGUF or safetensors file and never loads weights: working out what a
   model is, is your program's knowledge. tenstag reads names, sizes and the stores' own bookkeeping, and to fingerprint
   a model it hashes a sample of its bytes without interpreting them.
-- **Not a judge of what a model is for.** It gives facts (the format, the path, the file names) and never guesses
-  whether a file is a chat model, a diffusion model or a text encoder.
+- **Not a judge of what a file is.** It gives facts (the format, the path, the file names, what a store's own records
+  say) and never works out whether a file is a chat model, a diffusion model, a text encoder or a model's projector:
+  not from naming conventions, not by reading it, not by guessing which of two matches you meant. That is a hard
+  rule; your program decides, and tags what it decided.
 - **Not a server or a daemon.** It is a library in your process.
 - **Not a store.** It moves, copies and deletes no model. Every model folder is read-only to it.
 

@@ -25,7 +25,7 @@ writes, the other can read, and the same model gets the same identity whichever 
 | [specs/fingerprint-cache.md](specs/fingerprint-cache.md) | TFC: fingerprints already computed, and SHA-256s stores name files by |
 | [specs/configuration.md](specs/configuration.md) | CFG: the configuration file, environment variables, the order of locations, programs changing the file |
 | [specs/locations.md](specs/locations.md) | LOC: the built-in locations, where other programs keep their models |
-| [specs/listing.md](specs/listing.md) | LST: what each location holds, and each model's id, path, format and files |
+| [specs/listing.md](specs/listing.md) | LST: what each location holds, and each model's id, path, format and files, what its store says it is for, and what is kept with it |
 | [specs/names.md](specs/names.md) | NAM: from a name a person types to a model |
 | [specs/stores/](specs/stores/README.md) | HFC, LCC, OLM, LMS, G4A, MSC, JAN, DMR, RML, SUG: where other programs keep their models, one document per store |
 
@@ -44,6 +44,12 @@ In short:
   size and its modification time are unchanged.
 - **Test vectors:** files and their expected fingerprints, and tag files to read and write, which every
   implementation runs in its tests.
+
+One rule runs through all of it: **tenstag never works out what a file is.** It doesn't go by naming conventions
+(an `mmproj` in a file name), doesn't read files to find out, and doesn't guess in searches. It reports what is on
+disk, what a store's own records say, and what a store keeps together; the program reads the files, decides, and
+keeps what it decided as tags. If that turns out to be too much work for the programs using tenstag, it can be
+revisited, but it won't be relaxed quietly.
 
 How other programs lay out their model stores (the Hugging Face cache, Ollama, LM Studio and so on) is in
 [specs/stores/](specs/stores/README.md): one document per store, each checked against that program's own source or
