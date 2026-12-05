@@ -1,11 +1,11 @@
-<!-- Generated from tensdataspecs d71a1f0a5f5f by the maintainers' stores.py. Do not edit by hand. -->
+<!-- Generated from the maintainers' store notes at d71a1f0a5f5f by their stores.py. Do not edit by hand. -->
 
 # Where other programs keep their models
 
 These are the store layouts tenstag reads: where each program keeps its models, and how another program should
 read them. tenstag's own documents (locations.md, listing.md and names.md) cite these rules by id.
 
-They come from tensdataspecs, a separate set of notes on model stores and file formats that isn't public yet,
+They come from a separate set of notes on model stores and file formats that the maintainers keep, not public yet,
 each checked against the program's own source code or documentation (listed under Sources in each file). This
 is a copy of the documents tenstag uses, kept in step with it; please report problems here.
 

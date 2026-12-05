@@ -1,4 +1,4 @@
-<!-- Generated from tensdataspecs d71a1f0a5f5f by the maintainers' stores.py. Do not edit by hand. -->
+<!-- Generated from the maintainers' store notes at d71a1f0a5f5f by their stores.py. Do not edit by hand. -->
 
 # llama.cpp's own cache directory (and its layout before the Hugging Face cache)
 

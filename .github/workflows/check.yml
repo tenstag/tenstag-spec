@@ -1,0 +1,21 @@
+# The check for each push and each pull request: the test vectors are what the reference code and the hand-written
+# cases give (tools/reference.py check, tools/cases.py check). Plain Python 3.11 or newer; nothing is installed.
+name: check
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: the test vectors
+        run: |
+          python3 -I tools/reference.py check
+          python3 -I tools/cases.py check

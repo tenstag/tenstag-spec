@@ -12,7 +12,7 @@ writes, the other can read, and the same model gets the same identity whichever 
 
 | implementation | repository |
 |---|---|
-| Rust | [tenstag/tenstag-rust](https://github.com/tenstag/tenstag-rust) |
+| Rust | [tenstag/tenstag](https://github.com/tenstag/tenstag) |
 | Python | [tenstag/tenstag-python](https://github.com/tenstag/tenstag-python) |
 
 ## What is specified here
@@ -62,6 +62,9 @@ implementations have to agree on every byte.
 
 The formats have been stable since 2026-11-23 (tenstag-rust 0.6.0). Anything that would change the bytes an
 implementation reads or writes gets a new format version (`tfp2`, `tenstag-tags/2`), and the old one stays readable.
+
+The specification is released in numbered versions ([CHANGELOG.md](CHANGELOG.md)), tagged `v0.1.0` and so on. Each
+implementation names the version it follows in its `spec-pin.toml`.
 
 This is a spare-time project, so things move at the pace I have time for.
 

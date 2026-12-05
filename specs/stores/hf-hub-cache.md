@@ -1,4 +1,4 @@
-<!-- Generated from tensdataspecs d71a1f0a5f5f by the maintainers' stores.py. Do not edit by hand. -->
+<!-- Generated from the maintainers' store notes at d71a1f0a5f5f by their stores.py. Do not edit by hand. -->
 
 # Hugging Face Hub cache and downloads
 
@@ -170,7 +170,7 @@ in the listing that HFC-010's pattern matches.
 Level IMPL, source `llama-cpp`, verified-source.
 
 ```text
-The files of a model directory that llama.cpp's converter reads, from the transcriptions of tensdataspecs' gguf
+The files of a model directory that llama.cpp's converter reads, from the transcriptions of the maintainers' gguf
 format notes (not public yet) (GGUF-037 to GGUF-039, GGUF-058 algorithms.write_vocab) and gguf-py metadata.py
 (corrected 2026-11-22: an earlier version said generation_config.json was not read). Always: config.json; the
 weights, <prefix>*.safetensors with <prefix>.safetensors.index.json when present (else pytorch_model*.bin and its

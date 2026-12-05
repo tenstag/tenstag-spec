@@ -422,5 +422,5 @@ another folder, renaming it, or copying it to another disk keeps its tags, becau
 - The specification, in [specs/](specs/): exactly what every implementation does, with test vectors. Start with
   [listing.md](specs/listing.md) and [names.md](specs/names.md) for what a program sees, and [tags.md](specs/tags.md)
   for tags.
-- tenstag-rust: its README to add it to a program, and its USAGE.md for every call.
+- tenstag (Rust): its README to add it to a program, and its USAGE.md for every call.
 - tenstag-python: its README to add it to a program (`pip install`), and its USAGE.md for every call.
